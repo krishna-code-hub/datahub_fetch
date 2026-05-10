@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>datahub_fetch — Architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f8fafc;
+    color: #1e293b;
+    padding: 28px 32px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  /* Header */
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 22px; }
+  header h1 { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
+  header h1 span { color: #2563eb; }
+  header p { color: #64748b; font-size: 12.5px; }
+
+  /* Layout: left flow + right sidebar */
+  .layout { display: grid; grid-template-columns: 1fr 220px; gap: 14px; align-items: start; }
+
+  /* Flow column */
+  .flow { display: flex; flex-direction: column; gap: 6px; }
+
+  /* Arrow */
+  .arrow { text-align: center; color: #94a3b8; font-size: 13px; line-height: 1; padding: 1px 0; }
+
+  /* Generic row block */
+  .block {
+    border-radius: 9px;
+    padding: 12px 16px;
+    border: 1.5px solid #e2e8f0;
+    background: #fff;
+  }
+  .block-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: #94a3b8; margin-bottom: 6px;
+  }
+  .block h3 { font-size: 13px; font-weight: 700; }
+
+  /* Input block */
+  .b-input { background: #1e40af; border-color: #1e40af; color: #fff; }
+  .b-input .block-title { color: #93c5fd; }
+  .b-input h3 { color: #fff; margin-bottom: 8px; }
+  .cmds { display: flex; gap: 7px; }
+  .cmd {
+    flex: 1; background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 6px; padding: 7px 9px;
+  }
+  .cmd .c-name { font-family: monospace; font-size: 11px; font-weight: 700; color: #bfdbfe; }
+  .cmd .c-desc { font-size: 11px; color: rgba(255,255,255,.7); margin-top: 2px; }
+
+  /* Fetch row */
+  .fetch-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .src { border-radius: 8px; padding: 10px 12px; border: 1.5px solid; }
+  .src h4 { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .src ul { padding-left: 13px; }
+  .src ul li { font-size: 11px; margin-top: 2px; }
+  .src-dh  { background: #dbeafe; border-color: #93c5fd; }
+  .src-dh h4 { color: #1d4ed8; }
+  .src-dq  { background: #fee2e2; border-color: #fca5a5; }
+  .src-dq h4 { color: #b91c1c; }
+  .src-pr  { background: #dcfce7; border-color: #86efac; }
+  .src-pr h4 { color: #15803d; }
+
+  /* Context block */
+  .b-context { background: #ede9fe; border-color: #c4b5fd; }
+  .b-context .block-title { color: #7c3aed; }
+  .b-context h3 { color: #5b21b6; margin-bottom: 7px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill {
+    background: rgba(124,58,237,.1); border: 1px solid #c4b5fd;
+    border-radius: 20px; padding: 2px 9px;
+    font-size: 11px; font-weight: 600; color: #6d28d9;
+  }
+
+  /* Fork row */
+  .fork-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .b-raw { background: #f1f5f9; border-color: #cbd5e1; }
+  .b-raw h3 { color: #475569; margin-bottom: 4px; }
+  .b-raw p { font-size: 11.5px; color: #64748b; }
+  .b-llm { background: #581c87; border-color: #581c87; color: #fff; }
+  .b-llm .block-title { color: #d8b4fe; }
+  .b-llm h3 { color: #fff; margin-bottom: 4px; }
+  .b-llm p  { font-size: 11.5px; color: rgba(255,255,255,.7); }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .tag {
+    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 4px; padding: 1px 7px; font-size: 10.5px; font-weight: 600;
+  }
+
+  /* Output block */
+  .b-output { background: #064e3b; border-color: #064e3b; color: #fff; }
+  .b-output .block-title { color: #6ee7b7; }
+  .b-output h3 { color: #fff; margin-bottom: 8px; }
+  .out-row { display: flex; gap: 6px; }
+  .out-chip {
+    flex: 1; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 6px; padding: 7px 6px; text-align: center;
+  }
+  .out-chip .ic { font-size: 15px; display: block; margin-bottom: 3px; }
+  .out-chip .nm { font-size: 10.5px; font-weight: 700; }
+  .out-chip .dt { font-size: 10px; color: rgba(255,255,255,.6); margin-top: 1px; }
+
+  /* Sidebar */
+  .sidebar { display: flex; flex-direction: column; gap: 10px; }
+  .side-card {
+    background: #fff; border: 1.5px solid #e2e8f0;
+    border-radius: 9px; padding: 12px 14px;
+  }
+  .side-card h4 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #94a3b8; margin-bottom: 8px; }
+  .sys-row { display: flex; flex-direction: column; gap: 6px; }
+  .sys { display: flex; align-items: flex-start; gap: 8px; }
+  .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .sys-name { font-size: 12px; font-weight: 700; }
+  .sys-sub  { font-size: 11px; color: #64748b; }
+
+  .mod-list { display: flex; flex-direction: column; gap: 4px; }
+  .mod { display: flex; gap: 6px; align-items: baseline; }
+  .mod-dir  { font-family: monospace; font-size: 11px; font-weight: 700; color: #2563eb; flex-shrink: 0; }
+  .mod-desc { font-size: 11px; color: #64748b; }
+
+  .env-note {
+    background: #fffbeb; border: 1.5px solid #fcd34d;
+    border-radius: 9px; padding: 10px 14px;
+  }
+  .env-note h4 { font-size: 11px; font-weight: 700; color: #92400e; margin-bottom: 4px; }
+  .env-note p  { font-size: 11px; color: #78350f; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>datahub_fetch</span> Architecture</h1>
+  <p>Jupyter-based data catalog explorer with AI summaries</p>
+</header>
+
+<div class="layout">
+
+  <!-- ── FLOW COLUMN ───────────────────────────────── -->
+  <div class="flow">
+
+    <!-- Input -->
+    <div class="block b-input">
+      <div class="block-title">Input · Jupyter Notebook</div>
+      <h3>Magic Commands</h3>
+      <div class="cmds">
+        <div class="cmd">
+          <div class="c-name">%%datahub search</div>
+          <div class="c-desc">Find data products by natural language</div>
+        </div>
+        <div class="cmd">
+          <div class="c-name">%%datahub fetch</div>
+          <div class="c-desc">Raw metadata for a dataset URN</div>
+        </div>
+        <div class="cmd">
+          <div class="c-name">%%datahub summarize</div>
+          <div class="c-desc">Full AI-powered narrative summary</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <!-- Data Fetch -->
+    <div>
+      <div class="block-title" style="margin-bottom:5px;">Data Fetch · all three queried in parallel for the given URN</div>
+      <div class="fetch-row">
+        <div class="src src-dh">
+          <h4>DataHub Catalog</h4>
+          <ul>
+            <li>Schema &amp; column details</li>
+            <li>Owners, tags, domain</li>
+            <li>Lineage (up &amp; downstream)</li>
+            <li>Docs &amp; deprecation status</li>
+          </ul>
+        </div>
+        <div class="src src-dq">
+          <h4>StarRocks — DQ</h4>
+          <ul>
+            <li>DQ score per run</li>
+            <li>Failed / warning rules</li>
+            <li>Anomalies &amp; severity</li>
+            <li>Score trend over time</li>
+          </ul>
+        </div>
+        <div class="src src-pr">
+          <h4>StarRocks — Profiling</h4>
+          <ul>
+            <li>Row count &amp; table size</li>
+            <li>Null % &amp; unique % per col</li>
+            <li>Min / max / mean / stddev</li>
+            <li>Pipeline run history</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <!-- Context assembly -->
+    <div class="block b-context">
+      <div class="block-title">Context Assembly · llm/summarizer.py</div>
+      <h3>All data merged into a single structured Markdown document</h3>
+      <div class="pills">
+        <span class="pill">Dataset Overview</span>
+        <span class="pill">Schema Table</span>
+        <span class="pill">Lineage Tree</span>
+        <span class="pill">DQ Scores &amp; Rules</span>
+        <span class="pill">Anomalies</span>
+        <span class="pill">Column Stats</span>
+        <span class="pill">Pipeline Runs</span>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <!-- Fork -->
+    <div>
+      <div class="block-title" style="margin-bottom:5px;">Output Mode</div>
+      <div class="fork-row">
+        <div class="block b-raw">
+          <div class="block-title">fetch command</div>
+          <h3>Raw Structured Output</h3>
+          <p>Returns the context as-is. No LLM call — ideal for debugging or scripting.</p>
+        </div>
+        <div class="block b-llm">
+          <div class="block-title">summarize command</div>
+          <h3>AI Summarization</h3>
+          <p>Context sent to any OpenAI-compatible endpoint. Returns a business-friendly narrative.</p>
+          <div class="tags">
+            <span class="tag">OpenAI</span>
+            <span class="tag">Anthropic</span>
+            <span class="tag">Azure</span>
+            <span class="tag">Ollama</span>
+            <span class="tag">Groq</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <!-- Output -->
+    <div class="block b-output">
+      <div class="block-title">Output · Rendered in Notebook</div>
+      <h3>What you see</h3>
+      <div class="out-row">
+        <div class="out-chip">
+          <span class="ic">🔍</span>
+          <div class="nm">Search Results</div>
+          <div class="dt">HTML table + URNs</div>
+        </div>
+        <div class="out-chip">
+          <span class="ic">📋</span>
+          <div class="nm">Metadata Card</div>
+          <div class="dt">Markdown · owners &amp; tags</div>
+        </div>
+        <div class="out-chip">
+          <span class="ic">📊</span>
+          <div class="nm">Data Tables</div>
+          <div class="dt">pandas DataFrames</div>
+        </div>
+        <div class="out-chip">
+          <span class="ic">🤖</span>
+          <div class="nm">AI Summary</div>
+          <div class="dt">Markdown narrative</div>
+        </div>
+        <div class="out-chip">
+          <span class="ic">📈</span>
+          <div class="nm">Trend Charts</div>
+          <div class="dt">DQ score &amp; row count</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /flow -->
+
+  <!-- ── SIDEBAR ───────────────────────────────────── -->
+  <div class="sidebar">
+
+    <div class="side-card">
+      <h4>External Systems</h4>
+      <div class="sys-row">
+        <div class="sys">
+          <div class="sys-dot" style="background:#2563eb;"></div>
+          <div>
+            <div class="sys-name">DataHub GMS</div>
+            <div class="sys-sub">GraphQL · HTTP<br>Metadata &amp; lineage catalog</div>
+          </div>
+        </div>
+        <div class="sys">
+          <div class="sys-dot" style="background:#dc2626;"></div>
+          <div>
+            <div class="sys-name">StarRocks</div>
+            <div class="sys-sub">MySQL wire · port 9030<br>DQ results &amp; profiling stats</div>
+          </div>
+        </div>
+        <div class="sys">
+          <div class="sys-dot" style="background:#7c3aed;"></div>
+          <div>
+            <div class="sys-name">LLM Provider</div>
+            <div class="sys-sub">OpenAI-compatible · HTTPS<br>Swap via env var, no code change</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <h4>Modules</h4>
+      <div class="mod-list">
+        <div class="mod"><span class="mod-dir">datahub/</span><span class="mod-desc">GraphQL client, search, metadata, lineage</span></div>
+        <div class="mod"><span class="mod-dir">starrocks/</span><span class="mod-desc">MySQL client, DQ queries, profiling queries</span></div>
+        <div class="mod"><span class="mod-dir">llm/</span><span class="mod-desc">Context builder &amp; LLM summarizer</span></div>
+        <div class="mod"><span class="mod-dir">magic/</span><span class="mod-desc">Jupyter magic command dispatcher</span></div>
+        <div class="mod"><span class="mod-dir">config/</span><span class="mod-desc">Env-driven settings for all modules</span></div>
+      </div>
+    </div>
+
+    <div class="env-note">
+      <h4>⚙️ Zero Hardcoded Credentials</h4>
+      <p>All connection strings, API keys, LLM model, and even the AI system prompt are set via <code>.env</code> — no code changes needed to switch providers or environments.</p>
+    </div>
+
+  </div><!-- /sidebar -->
+
+</div><!-- /layout -->
+
+</body>
+</html>
