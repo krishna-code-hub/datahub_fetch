@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>datahub_fetch — Architecture</title>
+<style>
+  :root {
+    --blue:    #2563eb;
+    --blue-lt: #dbeafe;
+    --indigo:  #4f46e5;
+    --green:   #16a34a;
+    --green-lt:#dcfce7;
+    --amber:   #d97706;
+    --amber-lt:#fef3c7;
+    --purple:  #7c3aed;
+    --purple-lt:#ede9fe;
+    --slate:   #475569;
+    --slate-lt:#f1f5f9;
+    --red:     #dc2626;
+    --red-lt:  #fee2e2;
+    --border:  #e2e8f0;
+    --text:    #1e293b;
+    --muted:   #64748b;
+    --white:   #ffffff;
+    --radius:  12px;
+    --shadow:  0 2px 12px rgba(0,0,0,.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f8fafc;
+    color: var(--text);
+    padding: 40px 24px 80px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 56px;
+  }
+  .header .badge {
+    display: inline-block;
+    background: var(--blue);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  .header h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -.5px;
+    color: var(--text);
+  }
+  .header h1 span { color: var(--blue); }
+  .header p {
+    margin-top: 10px;
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 560px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── Section labels ── */
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── Flow wrapper ── */
+  .flow {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* ── Generic card ── */
+  .card {
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    box-shadow: var(--shadow);
+  }
+  .card h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .card p, .card li {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .card ul { padding-left: 18px; }
+  .card ul li { margin-top: 3px; }
+
+  /* ── Arrow connector ── */
+  .arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 44px;
+    position: relative;
+    z-index: 1;
+  }
+  .arrow::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+    transform: translateX(-50%);
+  }
+  .arrow-dot {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--white);
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    color: var(--muted);
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ── INPUT ── */
+  .block-input {
+    background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+    border: none;
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(37,99,235,.3);
+  }
+  .block-input h2 {
+    font-size: 17px; font-weight: 800; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .block-input .cmds {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  .cmd-chip {
+    background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .cmd-chip .label {
+    font-size: 12px; font-weight: 700;
+    font-family: 'Fira Mono', 'Courier New', monospace;
+    margin-bottom: 4px;
+    color: #bfdbfe;
+  }
+  .cmd-chip .desc {
+    font-size: 12px; color: rgba(255,255,255,.75);
+  }
+
+  /* ── MAGIC layer ── */
+  .block-magic {
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    box-shadow: var(--shadow);
+  }
+  .block-magic .icon {
+    width: 44px; height: 44px; border-radius: 10px;
+    background: var(--purple-lt);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .block-magic h3 { font-size: 14px; font-weight: 700; }
+  .block-magic p  { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ── SEARCH pipeline ── */
+  .block-search {
+    background: var(--amber-lt);
+    border: 1.5px solid #fde68a;
+    border-radius: var(--radius);
+    padding: 22px 28px;
+    box-shadow: var(--shadow);
+  }
+  .block-search h3 { font-size: 14px; font-weight: 700; color: #92400e; margin-bottom: 10px; }
+  .search-steps {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .search-step {
+    background: #fff;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .search-arrow { color: #d97706; font-size: 16px; }
+
+  /* ── FETCH layer ── */
+  .fetch-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+  }
+  .source-card {
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .source-card.datahub {
+    background: var(--blue-lt);
+    border: 1.5px solid #93c5fd;
+  }
+  .source-card.dq {
+    background: var(--red-lt);
+    border: 1.5px solid #fca5a5;
+  }
+  .source-card.profiling {
+    background: var(--green-lt);
+    border: 1.5px solid #86efac;
+  }
+  .source-card h3 {
+    font-size: 13px; font-weight: 700; margin-bottom: 4px;
+  }
+  .source-card .protocol {
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .source-card ul {
+    padding-left: 14px; list-style: disc;
+  }
+  .source-card ul li {
+    font-size: 12px; color: var(--slate); margin-top: 3px;
+  }
+  .source-card.datahub h3 { color: #1d4ed8; }
+  .source-card.dq h3 { color: #b91c1c; }
+  .source-card.profiling h3 { color: #15803d; }
+
+  /* ── CONTEXT ASSEMBLY ── */
+  .block-context {
+    background: var(--purple-lt);
+    border: 1.5px solid #c4b5fd;
+    border-radius: var(--radius);
+    padding: 22px 28px;
+    box-shadow: var(--shadow);
+  }
+  .block-context h3 { font-size: 14px; font-weight: 700; color: var(--purple); margin-bottom: 10px; }
+  .context-pills {
+    display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  .pill {
+    background: rgba(124,58,237,.12);
+    border: 1px solid #c4b5fd;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--purple);
+    font-weight: 600;
+  }
+
+  /* ── FORK ── */
+  .fork-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .fork-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .block-raw {
+    background: var(--slate-lt);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    box-shadow: var(--shadow);
+  }
+  .block-raw .fork-label { color: var(--muted); }
+  .block-raw h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+
+  .block-llm {
+    background: linear-gradient(135deg, #3b0764 0%, #6d28d9 100%);
+    border: none;
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(109,40,217,.3);
+  }
+  .block-llm .fork-label { color: #d8b4fe; }
+  .block-llm h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .block-llm p  { font-size: 12.5px; color: rgba(255,255,255,.75); }
+  .block-llm ul { padding-left: 16px; }
+  .block-llm ul li { font-size: 12px; color: rgba(255,255,255,.75); margin-top: 3px; }
+  .providers {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+  }
+  .provider-tag {
+    background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px; font-weight: 600;
+  }
+
+  /* ── OUTPUT ── */
+  .block-output {
+    background: linear-gradient(135deg, #064e3b 0%, #059669 100%);
+    border: none;
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(5,150,105,.3);
+  }
+  .block-output h2 {
+    font-size: 16px; font-weight: 800; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .output-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  .output-chip {
+    background: rgba(255,255,255,.13);
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 8px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .output-chip .num {
+    font-size: 18px; font-weight: 800; display: block; margin-bottom: 4px;
+  }
+  .output-chip .name {
+    font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.85);
+  }
+  .output-chip .detail {
+    font-size: 10.5px; color: rgba(255,255,255,.6); margin-top: 2px;
+  }
+
+  /* ── External systems table ── */
+  .ext-table {
+    max-width: 960px; margin: 40px auto 0;
+  }
+  .ext-table h2 {
+    font-size: 16px; font-weight: 800; margin-bottom: 16px; color: var(--text);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--white);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+  }
+  thead tr { background: var(--text); color: #fff; }
+  thead th { padding: 12px 18px; text-align: left; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 12px 18px; color: var(--slate); }
+  tbody td:first-child { font-weight: 600; color: var(--text); }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 5px;
+    font-size: 11px; font-weight: 700;
+  }
+  .tag.blue   { background: var(--blue-lt);   color: #1d4ed8; }
+  .tag.red    { background: var(--red-lt);    color: #b91c1c; }
+  .tag.green  { background: var(--green-lt);  color: #15803d; }
+  .tag.purple { background: var(--purple-lt); color: #6d28d9; }
+
+  /* ── Config note ── */
+  .config-note {
+    max-width: 960px; margin: 20px auto 0;
+    background: var(--slate-lt);
+    border-left: 4px solid var(--blue);
+    border-radius: 0 8px 8px 0;
+    padding: 14px 20px;
+    font-size: 13px; color: var(--muted);
+  }
+  .config-note strong { color: var(--text); }
+
+  @media (max-width: 700px) {
+    .block-input .cmds { grid-template-columns: 1fr; }
+    .fetch-row          { grid-template-columns: 1fr; }
+    .fork-row           { grid-template-columns: 1fr; }
+    .output-grid        { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─────────────────────────────────────────────────────────── -->
+<div class="header">
+  <div class="badge">Architecture Overview</div>
+  <h1><span>datahub_fetch</span></h1>
+  <p>An interactive Jupyter-based tool that searches your data catalog,
+     fetches metadata &amp; quality metrics, and delivers AI-powered summaries.</p>
+</div>
+
+<div class="flow">
+
+  <!-- ── INPUT ──────────────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">① User Input</div>
+  <div class="block-input">
+    <h2>🗒️ Jupyter Notebook</h2>
+    <div class="cmds">
+      <div class="cmd-chip">
+        <div class="label">%%datahub search</div>
+        <div class="desc">Natural-language query to find data products</div>
+      </div>
+      <div class="cmd-chip">
+        <div class="label">%%datahub fetch</div>
+        <div class="desc">Pull raw structured metadata for a dataset URN</div>
+      </div>
+      <div class="cmd-chip">
+        <div class="label">%%datahub summarize</div>
+        <div class="desc">Full AI-powered narrative summary for a dataset</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── MAGIC ──────────────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">② Command Dispatcher</div>
+  <div class="block-magic">
+    <div class="icon">🔮</div>
+    <div>
+      <h3>Jupyter Magic Extension &nbsp;·&nbsp; <code style="font-size:12px;color:#7c3aed;">magic/datahub_magic.py</code></h3>
+      <p>Parses the subcommand and routes it to the right pipeline. Imports modules on-demand so the notebook loads instantly. StarRocks failures are caught gracefully — the workflow continues with empty data rather than crashing.</p>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── SEARCH PIPELINE ─────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">③ Search Pipeline &nbsp;(search command only)</div>
+  <div class="block-search">
+    <h3>🔍 How search works</h3>
+    <div class="search-steps">
+      <div class="search-step">User types natural-language query</div>
+      <div class="search-arrow">→</div>
+      <div class="search-step">LLM extracts clean search term</div>
+      <div class="search-arrow">→</div>
+      <div class="search-step">DataHub GraphQL search</div>
+      <div class="search-arrow">→</div>
+      <div class="search-step">Ranked results table with URNs</div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── FETCH ──────────────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">④ Data Fetch &nbsp;(fetch &amp; summarize commands)</div>
+  <div class="fetch-row">
+
+    <div class="source-card datahub">
+      <h3>DataHub Catalog</h3>
+      <div class="protocol">GraphQL · HTTP</div>
+      <ul>
+        <li>Dataset name &amp; description</li>
+        <li>Full column schema</li>
+        <li>Owners, tags &amp; domain</li>
+        <li>Documentation links</li>
+        <li>Upstream &amp; downstream lineage</li>
+        <li>Deprecation status</li>
+      </ul>
+    </div>
+
+    <div class="source-card dq">
+      <h3>StarRocks — Data Quality</h3>
+      <div class="protocol">MySQL wire · port 9030</div>
+      <ul>
+        <li>DQ score per run (%)</li>
+        <li>Passed / failed / warning rule counts</li>
+        <li>Per-rule failure details</li>
+        <li>Detected anomalies &amp; severity</li>
+        <li>Score trend over time</li>
+      </ul>
+    </div>
+
+    <div class="source-card profiling">
+      <h3>StarRocks — Profiling</h3>
+      <div class="protocol">MySQL wire · port 9030</div>
+      <ul>
+        <li>Row count &amp; table size</li>
+        <li>Null % &amp; unique % per column</li>
+        <li>Min / max / mean / std dev</li>
+        <li>Top values per column</li>
+        <li>Pipeline run history &amp; status</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── CONTEXT ASSEMBLY ───────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">⑤ Context Assembly</div>
+  <div class="block-context">
+    <h3>🗂️ Context Builder &nbsp;·&nbsp; <code style="font-size:12px;">llm/summarizer.py</code></h3>
+    <p style="font-size:13px;color:#5b21b6;margin-bottom:12px;">
+      All fetched data is merged into a single structured Markdown document
+      that becomes the LLM's input context. Each section is capped to keep token usage reasonable.
+    </p>
+    <div class="context-pills">
+      <span class="pill">Dataset Overview</span>
+      <span class="pill">Schema Table</span>
+      <span class="pill">Lineage Tree</span>
+      <span class="pill">DQ Scores &amp; Rules</span>
+      <span class="pill">Anomalies</span>
+      <span class="pill">Column Statistics</span>
+      <span class="pill">Pipeline Run Log</span>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── FORK ───────────────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">⑥ Output Mode</div>
+  <div class="fork-row">
+
+    <div class="block-raw">
+      <div class="fork-label">fetch command</div>
+      <h3>📄 Raw Structured Output</h3>
+      <p style="font-size:13px;color:var(--muted);margin-top:6px;">
+        Skips the LLM entirely. Returns the assembled context as-is —
+        ideal for debugging, auditing, or downstream scripting.
+      </p>
+    </div>
+
+    <div class="block-llm">
+      <div class="fork-label">summarize command</div>
+      <h3>🤖 AI Summarization</h3>
+      <p>Context + system prompt → any OpenAI-compatible provider</p>
+      <ul style="margin-top:8px;">
+        <li>Business purpose &amp; who uses it</li>
+        <li>Freshness &amp; SLA health</li>
+        <li>Schema highlights</li>
+        <li>DQ score &amp; top failures</li>
+        <li>Lineage narrative</li>
+        <li>Warnings &amp; recommendations</li>
+      </ul>
+      <div class="providers">
+        <span class="provider-tag">OpenAI</span>
+        <span class="provider-tag">Anthropic</span>
+        <span class="provider-tag">Azure</span>
+        <span class="provider-tag">Ollama</span>
+        <span class="provider-tag">vLLM</span>
+        <span class="provider-tag">Groq</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="arrow"><div class="arrow-dot">↓</div></div>
+
+  <!-- ── OUTPUT ─────────────────────────────────────────────────────────── -->
+  <div class="section-label" style="text-align:center;">⑦ Rendered Output</div>
+  <div class="block-output">
+    <h2>📊 Notebook Display</h2>
+    <div class="output-grid">
+      <div class="output-chip">
+        <span class="num">①</span>
+        <div class="name">Search Results</div>
+        <div class="detail">HTML table · ranked with URNs</div>
+      </div>
+      <div class="output-chip">
+        <span class="num">②</span>
+        <div class="name">Metadata Card</div>
+        <div class="detail">Markdown · owners, tags, docs</div>
+      </div>
+      <div class="output-chip">
+        <span class="num">③</span>
+        <div class="name">Data Tables</div>
+        <div class="detail">pandas DataFrames · DQ &amp; profiling</div>
+      </div>
+      <div class="output-chip">
+        <span class="num">④</span>
+        <div class="name">AI Summary</div>
+        <div class="detail">Markdown narrative · business-friendly</div>
+      </div>
+      <div class="output-chip">
+        <span class="num">⑤</span>
+        <div class="name">Trend Charts</div>
+        <div class="detail">matplotlib · DQ score &amp; row count over time</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /flow -->
+
+<!-- ─── EXTERNAL SYSTEMS ─────────────────────────────────────────────── -->
+<div class="ext-table">
+  <h2>External Systems</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>System</th>
+        <th>Protocol</th>
+        <th>What it provides</th>
+        <th>Used by</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>DataHub GMS</td>
+        <td><span class="tag blue">GraphQL · HTTP</span></td>
+        <td>Metadata catalog — schema, lineage, ownership, tags, documentation</td>
+        <td>Search &amp; Fetch pipelines</td>
+      </tr>
+      <tr>
+        <td>StarRocks</td>
+        <td><span class="tag red">MySQL wire · 9030</span></td>
+        <td>Data quality scores, rule results, anomalies, profiling stats, pipeline run history</td>
+        <td>Fetch &amp; Summarize pipelines</td>
+      </tr>
+      <tr>
+        <td>LLM Provider</td>
+        <td><span class="tag purple">OpenAI-compatible · HTTPS</span></td>
+        <td>Natural-language summary generation (swap provider via env var, no code change)</td>
+        <td>Search intent &amp; Summarize</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ─── CONFIG NOTE ──────────────────────────────────────────────────── -->
+<div class="config-note">
+  <strong>Configuration:</strong> All connection strings, credentials, LLM model selection,
+  and even the system &amp; user prompts are controlled exclusively through environment variables
+  (<code>.env</code> file). No credentials are hardcoded. Switch LLM providers — OpenAI to
+  Anthropic to a local Ollama instance — without touching any code.
+</div>
+
+</body>
+</html>
